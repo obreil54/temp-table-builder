@@ -1,0 +1,2 @@
+module SqlScriptsHelper
+end

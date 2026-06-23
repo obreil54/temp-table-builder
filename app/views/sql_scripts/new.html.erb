@@ -1,0 +1,123 @@
+<div class="min-h-screen bg-slate-950 text-white min-w-full">
+  <main class="mx-auto max-w-6xl px-6 py-8">
+    <h1 class="text-3xl font-bold">SQL Temp Table Builder</h1>
+    <p class="mt-2 text-slate-400">Upload Excel, map columns, generate SQL Server temp table scripts.</p>
+
+    <% if @error.present? %>
+      <div class="mt-6 rounded-lg border border-red-500 bg-red-500/10 p-4 text-red-200">
+        <%= @error %>
+      </div>
+    <% end %>
+
+    <section class="mt-8 rounded-xl border border-slate-800 bg-slate-900 p-6">
+      <h2 class="mb-4 text-xl font-semibold">1. Upload spreadsheet</h2>
+
+      <%= form_with url: preview_sql_scripts_path,
+            multipart: true,
+            local: true,
+            data: { turbo: false },
+            class: "flex items-end gap-4" do |f| %>
+
+        <div class="flex-1">
+          <%= f.file_field :file,
+                class: "w-full rounded-lg border border-slate-700 bg-slate-950 p-3 text-slate-300" %>
+        </div>
+
+        <%= f.submit "Read Spreadsheet",
+              class: "rounded-lg bg-blue-600 px-5 py-3 font-semibold text-white hover:bg-blue-500" %>
+      <% end %>
+    </section>
+
+    <% if @headers.present? %>
+      <section class="mt-8 rounded-xl border border-slate-800 bg-slate-900 p-6">
+        <h2 class="mb-4 text-xl font-semibold">2. Map columns</h2>
+
+        <%= form_with url: generate_sql_scripts_path,
+              local: true,
+              data: { turbo: false },
+              class: "space-y-6" do %>
+
+          <%= hidden_field_tag :rows, @encoded_rows %>
+
+          <div>
+            <%= label_tag :table_name, "Temp table name", class: "mb-2 block text-sm font-medium text-slate-300" %>
+            <%= text_field_tag :table_name,
+                  params[:table_name].presence || "tmp_keys",
+                  class: "w-full rounded-lg border border-slate-700 bg-slate-950 px-4 py-3 text-white" %>
+          </div>
+
+          <div class="overflow-hidden rounded-lg border border-slate-800">
+            <table class="w-full text-left text-sm">
+              <thead class="bg-slate-950 text-slate-400">
+                <tr>
+                  <th class="p-3">Include</th>
+                  <th class="p-3">Column name</th>
+                  <th class="p-3">SQL datatype</th>
+                  <th class="p-3">Excel header</th>
+                </tr>
+              </thead>
+
+              <tbody class="divide-y divide-slate-800">
+                <% @headers.each_with_index do |header, index| %>
+                  <tr>
+                    <td class="p-3">
+                      <%= check_box_tag "columns[#{index}][include]", "1", true %>
+                    </td>
+
+                    <td class="p-3">
+                      <%= hidden_field_tag "columns[#{index}][index]", index %>
+                      <%= text_field_tag "columns[#{index}][name]",
+                            header.to_s.parameterize.underscore,
+                            class: "w-full rounded border border-slate-700 bg-slate-950 px-3 py-2 text-white" %>
+                    </td>
+
+                    <td class="p-3">
+                      <%= select_tag "columns[#{index}][datatype]",
+                            options_for_select(@datatypes, suggested_datatype(header)),
+                            class: "w-full rounded border border-slate-700 bg-slate-950 px-3 py-2 text-white" %>
+                    </td>
+
+                    <td class="p-3 text-slate-400">
+                      <%= header %>
+                    </td>
+                  </tr>
+                <% end %>
+              </tbody>
+            </table>
+          </div>
+
+          <%= submit_tag "Generate SQL",
+                class: "rounded-lg bg-green-600 px-5 py-3 font-semibold text-white hover:bg-green-500" %>
+        <% end %>
+      </section>
+    <% end %>
+
+    <% if @sql_script.present? %>
+      <section class="mt-8 rounded-xl border border-slate-800 bg-slate-900 p-6">
+        <div class="mb-4 flex items-center justify-between">
+          <h2 class="text-xl font-semibold">3. Generated SQL</h2>
+
+          <button type="button"
+                  onclick="copySqlToClipboard(this)"
+                  class="rounded-lg bg-slate-700 px-4 py-2 text-sm font-semibold hover:bg-slate-600">
+            Copy SQL
+          </button>
+        </div>
+
+        <pre class="overflow-x-auto rounded-lg bg-black p-5 text-sm text-emerald-300"><code id="sql-output"><%= @sql_script %></code></pre>
+      </section>
+
+      <script>
+        function copySqlToClipboard(button) {
+          const sql = document.getElementById("sql-output").innerText;
+          const originalText = button.innerText;
+
+          navigator.clipboard.writeText(sql).then(() => {
+            button.innerText = "Copied!";
+            setTimeout(() => button.innerText = originalText, 1500);
+          });
+        }
+      </script>
+    <% end %>
+  </main>
+</div>
